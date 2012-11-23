@@ -7,7 +7,19 @@ var createConnection  = function (options) {
 	var connection = mysql.createConnection(options);
 
 	// Main model
+	console.log(new Backbone.Model);
 	var SQLModel = Backbone.Model.extend({
+		get: function (attr) {
+			if (typeof this[attr] == 'function') {
+				return this[attr]();
+			}
+			switch (attr) {
+				case 'tableName':
+					return '`' + this[attr] + '`'
+				default:
+					return Backbone.Model.prototype.get.call(this,  attr);
+			}
+		},
 		// Function instead of set, removes functions passed back in results by node-mysql
 		setSQL: function(sql) {
 			for (var key in sql) {
@@ -22,8 +34,8 @@ var createConnection  = function (options) {
 				if(callback){
 					callback(err, result, fields);
 				}
-			});	
-		},		
+			});
+		},
 		// Function returning one set of results and setting it to model it was used on
 		read: function(id, callback) {
 			root=this;
@@ -32,15 +44,15 @@ var createConnection  = function (options) {
 			} else if (typeof(id) == "function") {
 				callback=id;
 				id=this.attributes.id;
-			} 
-			var q = "SELECT * FROM "+this.tableName+" WHERE id="+id;
+			}
+			var q = "SELECT * FROM "+this.get('tableName')+" WHERE id="+id;
 			connection.query(q, root, function(err, result, fields) {
 				root.setSQL(result[0]);
 				if(callback){
 					callback(err, result[0], fields);
 				}
-			});		
-		},	
+			});
+		},
 		// Function with set of methods to return records from database
 		find: function(method, conditions, callback) {
 			if (typeof(method) == "function") {
@@ -56,66 +68,66 @@ var createConnection  = function (options) {
 			var fields='*';
 			if(conditions['fields']) {
 				fields=conditions['fields'];
-			}		
+			}
 			if(conditions['where']) {
 				qcond+=" WHERE "+conditions['where'];
-			}		
+			}
 			if(conditions['group']) {
 				qcond+=" GROUP BY "+conditions['group'];
 				if(conditions['groupDESC']) {
 				qcond+=" DESC";
 				}
-			}		
+			}
 			if(conditions['having']) {
 				qcond+=" HAVING "+conditions['having'];
-			}		
+			}
 			if(conditions['order']) {
 				qcond+=" ORDER BY "+conditions['order'];
 				if(conditions['orderDESC']) {
 					qcond+=" DESC";
 				}
-			}		
+			}
 			if(conditions['limit']) {
 				qcond+=" LIMIT "+conditions['limit'];
-			}		
+			}
 
 			switch (method) {
 				// default method
-				case 'all': 
-					var q = "SELECT "+fields+" FROM "+this.tableName+qcond;
+				case 'all':
+					var q = "SELECT "+fields+" FROM "+this.get('tableName')+qcond;
 					connection.query(q, function(err, result, fields) {
 						if(callback){
 							callback(err, result, fields);
 						}
-					});	
+					});
 					break;
 				// method returning value of COUNT(*)
 				case 'count':
-					var q = "SELECT COUNT(*) FROM "+this.tableName+qcond;
+					var q = "SELECT COUNT(*) FROM "+this.get('tableName')+qcond;
 					connection.query(q, function(err, result, fields) {
 						if(callback){
 							callback(err, result[0]['COUNT(*)'], fields);
 						}
-					});				
-					break;		
-				// method returning only first result (to use when you expect only one result)				
+					});
+					break;
+				// method returning only first result (to use when you expect only one result)
 				case 'first':
-					var q = "SELECT "+fields+" FROM "+this.tableName+qcond;
+					var q = "SELECT "+fields+" FROM "+this.get('tableName')+qcond;
 					connection.query(q, function(err, result, fields) {
 						if(callback){
 							callback(err, result[0], fields);
 						}
-					});				
+					});
 					break;
-				// method returning only value of one field (if specified in 'fields') form first result 
+				// method returning only value of one field (if specified in 'fields') form first result
 				case 'field':
-					var q = "SELECT "+fields+" FROM "+this.tableName+qcond;
+					var q = "SELECT "+fields+" FROM "+this.get('tableName')+qcond;
 					connection.query(q, function(err, result, fields) {
 						for (var key in result[0]) break;
 						if(callback){
 							callback(err, result[0][key], fields);
 						}
-					});				
+					});
 					break;
 			}
 		},
@@ -131,46 +143,46 @@ var createConnection  = function (options) {
 					id = this.get('id');
 					delete this.attributes.id;
 				}
-				var q = "UPDATE "+this.tableName+" SET "+ connection.escape(this.attributes)+" WHERE "+where;
+				var q = "UPDATE "+this.get('tableName')+" SET "+ connection.escape(this.attributes)+" WHERE "+where;
 				if(id) {
 					this.set('id', id);
 				}
-				var check = "SELECT * FROM "+this.tableName+" WHERE "+where;
+				var check = "SELECT * FROM "+this.get('tableName')+" WHERE "+where;
 				connection.query(check, function(err, result, fields) {
 					if(result[0]){
 						connection.query(q, function(err, result) {
 							if(callback){
 								callback(err, result);
 							}
-						});	
+						});
 					} else {
 						err="ERROR: Record not found";
 						callback(err, result);
 					}
-				});	
-				
+				});
+
 			} else {
 				if(this.has('id')) {
 					var id = this.get('id');
 					delete this.attributes.id;
-					var q = "UPDATE "+this.tableName+" SET "+ connection.escape(this.attributes)+" WHERE id="+connection.escape(id);
+					var q = "UPDATE "+this.get('tableName')+" SET "+ connection.escape(this.attributes)+" WHERE id="+connection.escape(id);
 					this.set('id', id);
-					var check = "SELECT * FROM "+this.tableName+" WHERE id="+connection.escape(id);
+					var check = "SELECT * FROM "+this.get('tableName')+" WHERE id="+connection.escape(id);
 					connection.query(check, function(err, result, fields) {
 						if(result[0]){
 							connection.query(q, function(err, result) {
 								if(callback){
 									callback(err, result);
 								}
-							});	
+							});
 						} else {
 							err="ERROR: Record not found";
 							callback(err, result);
 						}
-					});			
+					});
 				} else {
 					// Create new record
-					var q = "INSERT INTO "+this.tableName+" SET "+ connection.escape(this.attributes);
+					var q = "INSERT INTO "+this.get('tableName')+" SET "+ connection.escape(this.attributes);
 					connection.query(q, function(err, result) {
 						if(callback){
 							callback(err, result);
@@ -186,24 +198,24 @@ var createConnection  = function (options) {
 				where=null;
 			}
 			if(where) {
-				var q = "DELETE FROM "+this.tableName+" WHERE "+where;
-				var check = "SELECT * FROM "+this.tableName+" WHERE "+where;
+				var q = "DELETE FROM "+this.get('tableName')+" WHERE "+where;
+				var check = "SELECT * FROM "+this.get('tableName')+" WHERE "+where;
 				connection.query(check, function(err, result, fields) {
 					if(result[0]){
 						connection.query(q, function(err, result) {
 							if(callback){
 								callback(err, result);
 							}
-						});	
+						});
 					} else {
 						err="ERROR: Record not found";
 						callback(err, result);
 					}
-				});					
+				});
 			} else {
 				if(this.has('id')) {
-					var q = "DELETE FROM "+this.tableName+" WHERE id="+connection.escape(this.attributes.id);
-					var check = "SELECT * FROM "+this.tableName+" WHERE id="+connection.escape(this.attributes.id);
+					var q = "DELETE FROM "+this.get('tableName')+" WHERE id="+connection.escape(this.attributes.id);
+					var check = "SELECT * FROM "+this.get('tableName')+" WHERE id="+connection.escape(this.attributes.id);
 					this.clear();
 					connection.query(check, function(err, result, fields) {
 						if(result[0]){
@@ -211,19 +223,19 @@ var createConnection  = function (options) {
 								if(callback){
 									callback(err, result);
 								}
-							});	
+							});
 						} else {
 							err="ERROR: Record not found";
 							callback(err, result);
 						}
-					});			
+					});
 				} else {
-					err="ERROR: Model has no specified ID, delete aborted"; 
+					err="ERROR: Model has no specified ID, delete aborted";
 					if(callback){
 						callback(err, result);
 					}
 				}
-			}	
+			}
 		},
 	});
 	return SQLModel;
