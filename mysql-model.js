@@ -7,7 +7,6 @@ var createConnection  = function (options) {
 	var connection = mysql.createConnection(options);
 
 	// Main model
-	console.log(new Backbone.Model);
 	var SQLModel = Backbone.Model.extend({
 		get: function (attr) {
 			if (typeof this[attr] == 'function') {
